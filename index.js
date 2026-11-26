@@ -18,7 +18,8 @@ const sql = mysql2.createPool({
 
 // etapa 3: listar todas as músicas
 app.get("/", (request, response) => {
-    const comandoSelect = "SELECT * FROM musicas_matheusgarcia"
+    // extra: na ordem que o Matheus arrastou (as músicas novas, sem posição, vão para o fim)
+    const comandoSelect = "SELECT * FROM musicas_matheusgarcia ORDER BY posicao IS NULL, posicao, id"
 
     sql.query(comandoSelect, (error, data) => {
         if (error) {
@@ -92,6 +93,30 @@ app.put("/editar/:id", (request, response) => {
         }
 
         response.json({ mensagem: "Música alterada com sucesso!" })
+    })
+})
+
+// extra: salvar a ordem das músicas depois de arrastar na lista
+// o frontend manda os ids na ordem nova, ex.: { "ids": [3, 1, 2] }, e cada música ganha a posição dela na lista
+app.put("/ordem", (request, response) => {
+    const { ids } = request.body
+
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every(Number.isInteger)) {
+        response.status(400).json({ mensagem: "Ordem inválida." })
+        return
+    }
+
+    // FIELD(id, 3, 1, 2) dá 1 para o id 3, 2 para o id 1 e 3 para o id 2
+    const comandoUpdate = "UPDATE musicas_matheusgarcia SET posicao = FIELD(id, ?) WHERE id IN (?)"
+
+    sql.query(comandoUpdate, [ids, ids], (error) => {
+        if (error) {
+            console.log(error) // mostra o erro no terminal
+            response.status(500).json({ mensagem: "Não deu para salvar a ordem." })
+            return
+        }
+
+        response.json({ mensagem: "Ordem salva!" })
     })
 })
 
